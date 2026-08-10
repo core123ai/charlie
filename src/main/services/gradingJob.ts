@@ -7,7 +7,8 @@ import { recordCost, upsertGrade } from '../db/repos/grades'
 import { getRubricVersion } from '../db/repos/rubrics'
 import { getSettings } from '../db/repos/settings'
 import { gradeEssay } from './grader'
-import { describeApiError, estimateTokens, priceFor } from './openai'
+import { describeError } from './llm'
+import { estimateTokens, priceFor } from '@shared/llm'
 import { emitDataChanged, runBatch, startJob, type Job } from './jobs'
 
 /**
@@ -44,6 +45,7 @@ async function gradeOne(essayId: number, req: GradeRequest, signal: AbortSignal)
 
   try {
     const result = await gradeEssay({
+      provider: settings.provider,
       model: settings.model,
       tone: resolveTone(essay.assignmentId, req.tone),
       rubricVersion,
@@ -73,14 +75,16 @@ async function gradeOne(essayId: number, req: GradeRequest, signal: AbortSignal)
     recordCost({
       scope: req.calibration ? 'calibration' : 'grade',
       refId: grade.id,
+      provider: result.provider,
       model: result.model,
       promptTokens: result.promptTokens,
       completionTokens: result.completionTokens,
       costUsd: result.costUsd
     })
   } catch (error) {
-    setEssayStatus(essayId, 'failed', describeApiError(error))
-    throw new Error(describeApiError(error))
+    const message = describeError(settings.provider, error)
+    setEssayStatus(essayId, 'failed', message)
+    throw new Error(message)
   }
 }
 
@@ -117,7 +121,7 @@ export function estimateBatch(essayIds: number[]): {
   estimatedUsd: number
 } {
   const settings = getSettings()
-  const price = priceFor(settings.model)
+  const price = priceFor(settings.provider, settings.model)
 
   let promptTokens = 0
   let counted = 0

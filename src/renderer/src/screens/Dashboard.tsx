@@ -69,7 +69,9 @@ export function DashboardScreen({ navigate }: { navigate: (target: NavTarget) =>
   const { data: rubrics } = useQuery(() => api.rubrics.list(), [], ['rubrics'])
 
   const setup = {
-    hasKey: Boolean(settings?.hasApiKey),
+    // Setup is complete once the *active* provider has a key — a key saved
+    // for some other provider doesn't let grading run.
+    hasKey: Boolean(settings && settings.keys[settings.provider]),
     hasClass: totals.classes > 0,
     hasRubric: (rubrics?.length ?? 0) > 0
   }

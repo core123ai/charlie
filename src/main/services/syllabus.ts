@@ -3,7 +3,7 @@ import type { ParsedSyllabusItem, SyllabusParseRequest } from '@shared/ipc'
 import { createAssignment } from '../db/repos/assignments'
 import { recordCost } from '../db/repos/grades'
 import { getSettings } from '../db/repos/settings'
-import { computeCost, describeApiError, getClient, tuningParams, withRetry } from './openai'
+import { complete, describeError } from './llm'
 
 /**
  * Turns a pasted syllabus into calendar entries.
@@ -22,7 +22,7 @@ export async function parseSyllabus(req: SyllabusParseRequest): Promise<ParsedSy
     return await parseSyllabusWithAi(req)
   } catch (error) {
     if (local.length > 0) return local
-    throw new Error(describeApiError(error))
+    throw new Error(describeError(getSettings().provider, error))
   }
 }
 
@@ -115,77 +115,76 @@ export function parseSyllabusLocally(text: string, schoolYearStart: string): Par
 
 async function parseSyllabusWithAi(req: SyllabusParseRequest): Promise<ParsedSyllabusItem[]> {
   const settings = getSettings()
-  const client = getClient()
 
-  const completion = await withRetry(() =>
-    client.chat.completions.create({
-      model: settings.model,
-      // Extraction, not judgement — no sampling spread on legacy models, and
-      // the cheapest reasoning budget on the GPT-5 family.
-      ...tuningParams(settings.model, { temperature: 0, effort: 'low' }),
-      messages: [
-        {
-          role: 'system',
-          content: `You extract graded writing assignments from a course syllabus.
+  // Empty string rather than null for the optional fields: a nullable union is
+  // not portable across the three providers' structured-output modes, so the
+  // wire shape uses a sentinel and it is mapped back below. Same reasoning as
+  // llm/schema.ts — see NO_CRITERION there.
+  const schema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['items'],
+    properties: {
+      items: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['title', 'dueDate', 'description', 'confidence'],
+          properties: {
+            title: { type: 'string' },
+            dueDate: { type: 'string' },
+            description: { type: 'string' },
+            confidence: { type: 'number' }
+          }
+        }
+      }
+    }
+  }
+
+  const response = await complete(settings.provider, {
+    model: settings.model,
+    system: `You extract graded writing assignments from a course syllabus.
 
 Return ONLY items a student would hand in and a teacher would grade: essays, papers, written responses,
 projects with a written deliverable. Skip readings, lectures, discussions, exams, quizzes, and holidays.
 
 Dates: the school year begins ${req.schoolYearStart}. A syllabus date with no year that falls in a month
 before the start month belongs to the FOLLOWING calendar year. Return every date as YYYY-MM-DD.
-If an item has no determinable date, set dueDate to null rather than guessing.
+If an item has no determinable date, set dueDate to an empty string rather than guessing.
+Set description to an empty string when the syllabus gives none.
 
-confidence is your 0-1 certainty that the item is a graded writing assignment with the date you assigned.`
-        },
-        { role: 'user', content: req.text.slice(0, 40_000) }
-      ],
-      response_format: {
-        type: 'json_schema',
-        json_schema: {
-          name: 'syllabus_items',
-          strict: true,
-          schema: {
-            type: 'object',
-            additionalProperties: false,
-            required: ['items'],
-            properties: {
-              items: {
-                type: 'array',
-                items: {
-                  type: 'object',
-                  additionalProperties: false,
-                  required: ['title', 'dueDate', 'description', 'confidence'],
-                  properties: {
-                    title: { type: 'string' },
-                    dueDate: { type: ['string', 'null'] },
-                    description: { type: ['string', 'null'] },
-                    confidence: { type: 'number' }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    })
-  )
+confidence is your 0-1 certainty that the item is a graded writing assignment with the date you assigned.`,
+    user: req.text.slice(0, 40_000),
+    schema,
+    schemaName: 'syllabus_items',
+    // Extraction, not judgement — the tightest setting each provider offers.
+    determinism: 'strict',
+    maxOutputTokens: 4000
+  })
 
-  const promptTokens = completion.usage?.prompt_tokens ?? 0
-  const completionTokens = completion.usage?.completion_tokens ?? 0
   recordCost({
     scope: 'syllabus',
     refId: req.classId,
-    model: settings.model,
-    promptTokens,
-    completionTokens,
-    costUsd: computeCost(settings.model, promptTokens, completionTokens)
+    provider: settings.provider,
+    model: response.model,
+    promptTokens: response.promptTokens,
+    completionTokens: response.completionTokens,
+    costUsd: response.costUsd
   })
 
-  const content = completion.choices[0]?.message?.content
-  if (!content) return []
+  const parsed = response.json as {
+    items?: { title: string; dueDate: string; description: string; confidence: number }[]
+  }
 
-  const parsed = JSON.parse(content) as { items: ParsedSyllabusItem[] }
-  return (parsed.items ?? []).filter((item) => item.title?.trim())
+  return (parsed.items ?? [])
+    .filter((item) => item.title?.trim())
+    .map((item) => ({
+      title: item.title,
+      dueDate: item.dueDate?.trim() ? item.dueDate : null,
+      description: item.description?.trim() ? item.description : null,
+      confidence: item.confidence
+    }))
 }
 
 /** Writes the reviewed items into real assignments (and calendar entries). */

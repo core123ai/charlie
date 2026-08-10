@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { AppSettings, Tone } from '@shared/types'
-import { AVAILABLE_MODELS } from '@shared/models'
+import {
+  defaultModelFor,
+  isSelectableModel,
+  modelsFor,
+  providerInfo,
+  visibleProviders,
+  type ProviderId
+} from '@shared/llm'
 import {
   Badge,
   Button,
@@ -50,7 +57,7 @@ export function SettingsScreen(): JSX.Element {
   if (!draft) return <div className="content" />
 
   /** Every field writes through immediately — there is no Save button. */
-  const patch = async (changes: Partial<Omit<AppSettings, 'hasApiKey'>>): Promise<void> => {
+  const patch = async (changes: Partial<Omit<AppSettings, 'keys'>>): Promise<void> => {
     setDraft({ ...draft, ...changes })
     try {
       await api.settings.update(changes)
@@ -64,7 +71,7 @@ export function SettingsScreen(): JSX.Element {
     if (!apiKeyInput.trim()) return
     setSavingKey(true)
     try {
-      await api.settings.setApiKey(apiKeyInput.trim())
+      await api.settings.setApiKey(draft.provider, apiKeyInput.trim())
       setApiKeyInput('')
       toast.success('API key saved', 'It is encrypted with your Windows credential store.')
     } catch (error) {
@@ -83,20 +90,37 @@ export function SettingsScreen(): JSX.Element {
   }
 
   const clearKey = async (): Promise<void> => {
-    await api.settings.clearApiKey()
-    toast.info('API key removed')
+    await api.settings.clearApiKey(draft.provider)
+    toast.info(`${providerInfo(draft.provider).label} key removed`)
   }
+
+  /**
+   * Switching provider has to move the model with it — a model id is only
+   * meaningful under one provider, so carrying `gpt-5.6-terra` over to
+   * Anthropic would leave the dropdown pointing at a model that cannot run.
+   */
+  const switchProvider = async (provider: ProviderId): Promise<void> => {
+    setApiKeyInput('')
+    await patch({ provider, model: defaultModelFor(provider) })
+  }
+
+  const activeProvider = providerInfo(draft.provider)
+  const hasActiveKey = draft.keys[draft.provider] === true
+  /** Other providers that already have a key — the reason switching is cheap. */
+  const savedElsewhere = visibleProviders().filter(
+    (p) => p.id !== draft.provider && draft.keys[p.id]
+  )
 
   return (
     <div className="content cx-scroll">
       <div className="screen" style={{ maxWidth: 860 }}>
-        {/* --- OpenAI key ------------------------------------------------- */}
+        {/* --- Provider & key --------------------------------------------- */}
         <Panel
-          title="OpenAI API key"
+          title={`${activeProvider.label} API key`}
           subtitle="Charlie grades with your own key. Nothing is sent anywhere else."
           icon="key"
           actions={
-            draft.hasApiKey ? (
+            hasActiveKey ? (
               <Badge tone="success" dot>
                 Saved
               </Badge>
@@ -109,11 +133,38 @@ export function SettingsScreen(): JSX.Element {
         >
           <div className="cx-col" style={{ gap: 'var(--space-4)' }}>
             <Field
-              label={draft.hasApiKey ? 'Replace key' : 'Paste your key'}
+              label="Provider"
+              hint={
+                savedElsewhere.length > 0 ? (
+                  <>
+                    Keys are stored per provider, so switching back to{' '}
+                    {savedElsewhere.map((p) => p.label).join(' or ')} will not ask you to paste
+                    anything again.
+                  </>
+                ) : (
+                  'Each provider needs its own key. Charlie keeps them separately.'
+                )
+              }
+            >
+              <Select
+                value={draft.provider}
+                onChange={(e) => void switchProvider(e.target.value as ProviderId)}
+              >
+                {visibleProviders().map((provider) => (
+                  <option key={provider.id} value={provider.id}>
+                    {provider.label}
+                    {draft.keys[provider.id] ? ' — key saved' : ''}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+
+            <Field
+              label={hasActiveKey ? 'Replace key' : 'Paste your key'}
               hint={
                 <>
                   Stored encrypted on this machine only. Get one at{' '}
-                  <span className="mono">platform.openai.com/api-keys</span>.
+                  <span className="mono">{activeProvider.keyUrl.replace(/^https?:\/\//, '')}</span>.
                 </>
               }
             >
@@ -121,7 +172,7 @@ export function SettingsScreen(): JSX.Element {
                 <Input
                   type="password"
                   value={apiKeyInput}
-                  placeholder="sk-..."
+                  placeholder={activeProvider.keyPrefix ? `${activeProvider.keyPrefix}...` : 'Paste key'}
                   autoComplete="off"
                   spellCheck={false}
                   onChange={(e) => setApiKeyInput(e.target.value)}
@@ -141,7 +192,7 @@ export function SettingsScreen(): JSX.Element {
               </div>
             </Field>
 
-            {draft.hasApiKey && (
+            {hasActiveKey && (
               <div className="cx-row">
                 <Button icon="refresh" busy={testing} onClick={() => void testKey()}>
                   Test connection
@@ -162,7 +213,12 @@ export function SettingsScreen(): JSX.Element {
               hint="Cheaper models are noticeably less consistent on nuanced argumentation."
             >
               <Select value={draft.model} onChange={(e) => void patch({ model: e.target.value })}>
-                {AVAILABLE_MODELS.map((model) => (
+                {!isSelectableModel(draft.provider, draft.model) && (
+                  // A model saved under a different provider (or since retired)
+                  // would otherwise render as a blank row.
+                  <option value={draft.model}>{draft.model} (not available)</option>
+                )}
+                {modelsFor(draft.provider).map((model) => (
                   <option key={model.id} value={model.id}>
                     {model.label}
                   </option>

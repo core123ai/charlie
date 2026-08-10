@@ -6,6 +6,7 @@
  * signature change is a compile error on whichever side lags behind.
  */
 
+import type { ProviderId } from './llm'
 import type {
   AppSettings,
   Assignment,
@@ -184,9 +185,10 @@ export interface CharlieApi {
   settings: {
     get(): Promise<AppSettings>
     update(patch: Partial<Omit<AppSettings, 'hasApiKey'>>): Promise<AppSettings>
-    setApiKey(key: string): Promise<AppSettings>
-    clearApiKey(): Promise<AppSettings>
-    /** Round-trips a 1-token completion to prove the stored key works. */
+    /** Stored per provider, so several keys can be saved and switched between. */
+    setApiKey(provider: ProviderId, key: string): Promise<AppSettings>
+    clearApiKey(provider: ProviderId): Promise<AppSettings>
+    /** Round-trips a minimal completion to prove the active provider's key works. */
     testApiKey(): Promise<{ ok: boolean; message: string }>
     listCsvFormats(): Promise<CsvFormat[]>
     saveCsvFormat(format: CsvFormat): Promise<CsvFormat[]>

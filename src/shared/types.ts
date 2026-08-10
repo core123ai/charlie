@@ -4,6 +4,10 @@
  * free of any Node or DOM imports.
  */
 
+import type { ProviderId } from './llm'
+
+export type { ProviderId }
+
 export type Subject = 'Economics' | 'Personal Finance' | 'Government' | string
 
 export type Tone = 'encouraging' | 'balanced' | 'rigorous'
@@ -304,8 +308,15 @@ export interface GradeWithContext extends Grade {
 // ---------------------------------------------------------------------------
 
 export interface AppSettings {
-  /** True when an encrypted OpenAI key is on disk. The key itself never leaves main. */
-  hasApiKey: boolean
+  /** Which provider grading runs against. */
+  provider: ProviderId
+  /**
+   * Which providers have an encrypted key on disk. Keys themselves never
+   * leave main — this is the only thing the renderer sees, and it is what
+   * lets the teacher switch provider without re-entering anything.
+   */
+  keys: Record<ProviderId, boolean>
+  /** Scoped to `provider` — a model id is only meaningful alongside one. */
   model: string
   defaultTone: Tone
   teacherName: string
@@ -408,6 +419,8 @@ export interface CostEntry {
   id: number
   scope: 'grade' | 'syllabus' | 'calibration'
   refId: number | null
+  /** Recorded alongside the model: a model id only prices correctly under its provider. */
+  provider: ProviderId
   model: string
   promptTokens: number
   completionTokens: number
@@ -421,5 +434,7 @@ export interface CostSummary {
   totalCompletionTokens: number
   byDay: { date: string; costUsd: number }[]
   byModel: { model: string; costUsd: number; calls: number }[]
+  /** Populated once the teacher has graded on more than one provider. */
+  byProvider: { provider: ProviderId; costUsd: number; calls: number }[]
   recent: CostEntry[]
 }

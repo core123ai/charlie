@@ -1,4 +1,5 @@
 import type { Annotation, CostEntry, CostSummary, CriterionScore, Grade, Tone } from '@shared/types'
+import type { ProviderId } from '@shared/llm'
 import type { GradeEdit } from '@shared/ipc'
 import { getDb, now } from '../index'
 import { effectiveScore, toCostEntry, toGrade, type CostRow, type GradeRow } from '../mappers'
@@ -184,12 +185,13 @@ export function unfinalizeGrade(gradeId: number): Grade {
 export function recordCost(entry: Omit<CostEntry, 'id' | 'createdAt'>): void {
   getDb()
     .prepare(
-      `INSERT INTO cost_entries (scope, ref_id, model, prompt_tokens, completion_tokens, cost_usd, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO cost_entries (scope, ref_id, provider, model, prompt_tokens, completion_tokens, cost_usd, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       entry.scope,
       entry.refId ?? null,
+      entry.provider,
       entry.model,
       entry.promptTokens,
       entry.completionTokens,
@@ -233,9 +235,18 @@ export function costSummary(from?: string, to?: string): CostSummary {
     )
     .all(...params)
 
+  // Grouped by provider as well as model: the same spend reads very
+  // differently once a teacher has tried more than one vendor.
+  const byProvider = db
+    .prepare<unknown[], { provider: ProviderId; costUsd: number; calls: number }>(
+      `SELECT provider, SUM(cost_usd) AS costUsd, COUNT(*) AS calls
+       FROM cost_entries ${where} GROUP BY provider ORDER BY costUsd DESC`
+    )
+    .all(...params)
+
   const recent = db
     .prepare<unknown[], CostRow>(
-      `SELECT id, scope, ref_id, model, prompt_tokens, completion_tokens, cost_usd, created_at
+      `SELECT id, scope, ref_id, provider, model, prompt_tokens, completion_tokens, cost_usd, created_at
        FROM cost_entries ${where} ORDER BY created_at DESC LIMIT 50`
     )
     .all(...params)
@@ -247,6 +258,7 @@ export function costSummary(from?: string, to?: string): CostSummary {
     totalCompletionTokens: totals.ct ?? 0,
     byDay,
     byModel,
+    byProvider,
     recent
   }
 }

@@ -1,6 +1,7 @@
 import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron'
 import { join } from 'node:path'
 import type { CsvFormat, EssayStage, Subject } from '@shared/types'
+import type { ProviderId } from '@shared/llm'
 import type {
   AssignmentInput,
   BinderQuery,
@@ -89,19 +90,18 @@ import {
   studentGrowth
 } from '../db/repos/analytics'
 import {
-  clearApiKey,
   deleteCsvFormat,
   getSettings,
   listCsvFormats,
   saveCsvFormat,
-  setApiKey,
   updateSettings
 } from '../db/repos/settings'
+import { clearApiKey, setApiKey } from '../services/llm/keys'
 
 import { emitDataChanged, setWindowGetter, cancelJob, startJob, runBatch } from '../services/jobs'
 import { importFiles, importFolder } from '../services/import'
 import { estimateBatch, runGrading } from '../services/gradingJob'
-import { testApiKey } from '../services/openai'
+import { testApiKey } from '../services/llm'
 import { commitSyllabus, parseSyllabus } from '../services/syllabus'
 import { buildAnnotatedPdf } from '../services/annotate'
 import { exportCsv } from '../services/exportCsv'
@@ -149,17 +149,20 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     emitDataChanged('settings')
     return next
   })
-  handle('settings:setApiKey', (key: string) => {
-    setApiKey(key)
+  handle('settings:setApiKey', (provider: ProviderId, key: string) => {
+    setApiKey(provider, key)
     emitDataChanged('settings')
     return getSettings()
   })
-  handle('settings:clearApiKey', () => {
-    clearApiKey()
+  handle('settings:clearApiKey', (provider: ProviderId) => {
+    clearApiKey(provider)
     emitDataChanged('settings')
     return getSettings()
   })
-  handle('settings:testApiKey', () => testApiKey(getSettings().model))
+  handle('settings:testApiKey', () => {
+    const settings = getSettings()
+    return testApiKey(settings.provider, settings.model)
+  })
   handle('settings:listCsvFormats', () => listCsvFormats())
   handle('settings:saveCsvFormat', (format: CsvFormat) => saveCsvFormat(format))
   handle('settings:deleteCsvFormat', (id: string) => deleteCsvFormat(id))

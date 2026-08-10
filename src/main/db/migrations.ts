@@ -219,5 +219,18 @@ export const MIGRATIONS: Migration[] = [
         VALUES (new.id, new.text, COALESCE(new.detected_name, ''));
       END;
     `
+  },
+  {
+    version: 3,
+    sql: `
+      -- Charlie became multi-provider. A model id only prices correctly under
+      -- the provider it belongs to, so spend has to record both.
+      --
+      -- Existing rows default to 'openai' because that is the only provider
+      -- that existed when they were written — backfilling any other value
+      -- would misprice historical grades.
+      ALTER TABLE cost_entries ADD COLUMN provider TEXT NOT NULL DEFAULT 'openai';
+      CREATE INDEX idx_cost_provider ON cost_entries(provider);
+    `
   }
 ]

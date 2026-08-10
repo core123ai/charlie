@@ -1,13 +1,16 @@
-import { app, safeStorage } from 'electron'
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import type { AppSettings, CsvFormat } from '@shared/types'
-import { DEFAULT_MODEL } from '@shared/models'
+import { DEFAULT_PROVIDER, defaultModelFor } from '@shared/llm'
+import { keyPresence } from '../../services/llm/keys'
 import { getDb, now, parseJson } from '../index'
 
+// API keys moved to services/llm/keys.ts when Charlie became multi-provider —
+// one encrypted file per provider, so several can be saved at once. They are
+// re-exported from the barrel there, not here.
+
 /** Values used until the teacher changes anything in Settings. */
-const DEFAULTS: Omit<AppSettings, 'hasApiKey'> = {
-  model: DEFAULT_MODEL,
+const DEFAULTS: Omit<AppSettings, 'keys'> = {
+  provider: DEFAULT_PROVIDER,
+  model: defaultModelFor(DEFAULT_PROVIDER),
   defaultTone: 'balanced',
   teacherName: '',
   schoolYear: '',
@@ -19,50 +22,6 @@ const DEFAULTS: Omit<AppSettings, 'hasApiKey'> = {
   driveFolderPath: null
 }
 
-function keyFile(): string {
-  return join(app.getPath('userData'), 'openai.key')
-}
-
-/**
- * The API key is never stored in the database and never crosses IPC after
- * being set. On disk it is encrypted with the OS keychain (DPAPI on Windows);
- * if the platform can't encrypt, we refuse to write plaintext.
- */
-export function setApiKey(key: string): void {
-  const trimmed = key.trim()
-  if (!trimmed) {
-    clearApiKey()
-    return
-  }
-  if (!safeStorage.isEncryptionAvailable()) {
-    throw new Error(
-      'This system cannot encrypt secrets, so Charlie will not store your API key. ' +
-        'Check that your OS keychain / credential store is available.'
-    )
-  }
-  writeFileSync(keyFile(), safeStorage.encryptString(trimmed))
-}
-
-export function getApiKey(): string | null {
-  const file = keyFile()
-  if (!existsSync(file)) return null
-  try {
-    return safeStorage.decryptString(readFileSync(file))
-  } catch {
-    // A key encrypted under a different OS user/profile can't be read back.
-    return null
-  }
-}
-
-export function clearApiKey(): void {
-  const file = keyFile()
-  if (existsSync(file)) unlinkSync(file)
-}
-
-export function hasApiKey(): boolean {
-  return existsSync(keyFile())
-}
-
 export function getSettings(): AppSettings {
   const db = getDb()
   const rows = db.prepare<[], { key: string; value: string }>('SELECT key, value FROM settings').all()
@@ -72,11 +31,11 @@ export function getSettings(): AppSettings {
   return {
     ...DEFAULTS,
     ...(stored as Partial<AppSettings>),
-    hasApiKey: hasApiKey()
+    keys: keyPresence()
   }
 }
 
-export function updateSettings(patch: Partial<Omit<AppSettings, 'hasApiKey'>>): AppSettings {
+export function updateSettings(patch: Partial<Omit<AppSettings, 'keys'>>): AppSettings {
   const db = getDb()
   const stmt = db.prepare(
     'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'

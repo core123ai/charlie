@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Annotation, CriterionScore, RubricVersion, Tone } from '@shared/types'
-import { computeCost, describeApiError, getClient, tuningParams, withRetry } from './openai'
+import type { ProviderId } from '@shared/llm'
+import { buildGradingSchema, complete, describeError, normalizeGradeJson } from './llm'
 
 // ---------------------------------------------------------------------------
 // Tone
@@ -32,6 +33,7 @@ Scoring is UNAFFECTED by tone: apply the rubric exactly as written.`
 // ---------------------------------------------------------------------------
 
 export interface GradeEssayRequest {
+  provider: ProviderId
   model: string
   tone: Tone
   rubricVersion: RubricVersion
@@ -54,6 +56,9 @@ export interface GradeEssayResult {
   completionTokens: number
   costUsd: number
   model: string
+  provider: ProviderId
+  /** >1 means a transient failure or malformed response was retried. */
+  attempts: number
 }
 
 function buildSystemPrompt(req: GradeEssayRequest): string {
@@ -134,48 +139,6 @@ function buildUserPrompt(req: GradeEssayRequest): string {
   ]
     .filter(Boolean)
     .join('\n')
-}
-
-/** Structured-output schema; the model cannot return a shape we can't store. */
-function responseSchema(criterionIds: string[]): Record<string, unknown> {
-  return {
-    type: 'object',
-    additionalProperties: false,
-    required: ['criterionScores', 'annotations', 'overallFeedback'],
-    properties: {
-      criterionScores: {
-        type: 'array',
-        items: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['criterionId', 'score', 'citedLevelScore', 'rationale', 'feedback'],
-          properties: {
-            criterionId: { type: 'string', enum: criterionIds },
-            score: { type: 'number' },
-            citedLevelScore: { type: 'number' },
-            rationale: { type: 'string' },
-            feedback: { type: 'string' }
-          }
-        }
-      },
-      annotations: {
-        type: 'array',
-        items: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['quote', 'comment', 'kind', 'criterionId'],
-          properties: {
-            quote: { type: 'string' },
-            comment: { type: 'string' },
-            kind: { type: 'string', enum: ['praise', 'deduction', 'suggestion'] },
-            // Nullable rather than optional: strict mode requires every key.
-            criterionId: { type: ['string', 'null'], enum: [...criterionIds, null] }
-          }
-        }
-      },
-      overallFeedback: { type: 'string' }
-    }
-  }
 }
 
 interface RawGrade {
@@ -262,47 +225,30 @@ export function anchorQuote(
 // ---------------------------------------------------------------------------
 
 export async function gradeEssay(req: GradeEssayRequest): Promise<GradeEssayResult> {
-  const client = getClient()
   const criteria = req.rubricVersion.criteria
   if (criteria.length === 0) {
     throw new Error('That rubric has no criteria yet. Add at least one before grading.')
   }
 
-  const completion = await withRetry(() =>
-    client.chat.completions.create(
-      {
-        model: req.model,
-        // Legacy models get a low but non-zero temperature: consistent across a
-        // batch without turning feedback into boilerplate. The GPT-5 family
-        // takes no temperature at all, so consistency comes from the reasoning
-        // budget instead — medium is the grading default.
-        ...tuningParams(req.model, { temperature: 0.2, effort: 'medium' }),
-        messages: [
-          { role: 'system', content: buildSystemPrompt(req) },
-          { role: 'user', content: buildUserPrompt(req) }
-        ],
-        response_format: {
-          type: 'json_schema',
-          json_schema: {
-            name: 'essay_grade',
-            strict: true,
-            schema: responseSchema(criteria.map((c) => c.id))
-          }
-        }
-      },
-      { signal: req.signal }
-    )
-  )
+  // Charlie owns the prompt and the schema; the provider owns the wire format.
+  // `balanced` is the grading default — each provider maps it to whatever its
+  // own consistency knob is (a sampling temperature, a reasoning effort, or a
+  // thinking level), because none of them agree on what that knob is called.
+  const response = await complete(req.provider, {
+    model: req.model,
+    system: buildSystemPrompt(req),
+    user: buildUserPrompt(req),
+    schema: buildGradingSchema(criteria.map((c) => c.id)),
+    schemaName: 'essay_grade',
+    determinism: 'balanced',
+    // Generous on purpose: on several current models this ceiling covers
+    // reasoning as well as the answer, so a value sized to the JSON alone
+    // truncates mid-response.
+    maxOutputTokens: 8000,
+    signal: req.signal
+  })
 
-  const content = completion.choices[0]?.message?.content
-  if (!content) throw new Error('OpenAI returned an empty response.')
-
-  let raw: RawGrade
-  try {
-    raw = JSON.parse(content) as RawGrade
-  } catch {
-    throw new Error('OpenAI returned a response Charlie could not read. Try grading this essay again.')
-  }
+  const raw = normalizeGradeJson(response.json) as RawGrade
 
   // --- Map scores back onto the rubric, clamping anything out of range ------
 
@@ -370,18 +316,17 @@ export async function gradeEssay(req: GradeEssayRequest): Promise<GradeEssayResu
     }
   })
 
-  const promptTokens = completion.usage?.prompt_tokens ?? 0
-  const completionTokens = completion.usage?.completion_tokens ?? 0
-
   return {
     criterionScores,
     annotations,
     overallFeedback: raw.overallFeedback,
-    promptTokens,
-    completionTokens,
-    costUsd: computeCost(req.model, promptTokens, completionTokens),
-    model: req.model
+    promptTokens: response.promptTokens,
+    completionTokens: response.completionTokens,
+    costUsd: response.costUsd,
+    model: response.model,
+    provider: response.provider,
+    attempts: response.attempts
   }
 }
 
-export { describeApiError }
+export { describeError }

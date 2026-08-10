@@ -12,6 +12,7 @@ import {
   YAxis
 } from 'recharts'
 import type { AssignmentAnalytics } from '@shared/types'
+import { providerInfo } from '@shared/llm'
 import {
   Badge,
   Button,
@@ -503,7 +504,7 @@ function CostPane(): JSX.Element {
         <EmptyState
           icon="dollar"
           title="Nothing spent yet"
-          message="Charlie records the exact token count and cost of every call to your OpenAI key."
+          message="Charlie records the exact token count and cost of every call made on your own API key."
         />
       </Panel>
     )
@@ -521,6 +522,30 @@ function CostPane(): JSX.Element {
         />
         <StatTile label="Calls" value={String(costs.recent.length >= 50 ? '50+' : costs.recent.length)} icon="sparkles" />
       </div>
+
+      {costs.byProvider.length > 1 && (
+        <Panel
+          title="Spend by provider"
+          subtitle="Shown once you have graded on more than one provider"
+        >
+          <div className="cx-col" style={{ gap: 'var(--space-3)' }}>
+            {costs.byProvider.map((row) => (
+              <div className="cx-row" key={row.provider} style={{ alignItems: 'center' }}>
+                <div style={{ minWidth: 150 }}>{providerInfo(row.provider).label}</div>
+                <div className="cx-spacer">
+                  <Progress value={(row.costUsd / costs.totalUsd) * 100} />
+                </div>
+                <div className="mono" style={{ minWidth: 90, textAlign: 'right' }}>
+                  {formatUsd(row.costUsd)}
+                </div>
+                <div className="small faint" style={{ minWidth: 70, textAlign: 'right' }}>
+                  {row.calls} {row.calls === 1 ? 'call' : 'calls'}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      )}
 
       <Panel title="Spend over time">
         <div style={{ height: 220 }}>

@@ -312,6 +312,7 @@ export interface CostRow {
   id: number
   scope: string
   ref_id: number | null
+  provider: string
   model: string
   prompt_tokens: number
   completion_tokens: number
@@ -324,6 +325,8 @@ export function toCostEntry(row: CostRow): CostEntry {
     id: row.id,
     scope: (row.scope as CostEntry['scope']) ?? 'grade',
     refId: row.ref_id,
+    // Rows written before Charlie was multi-provider carry the column default.
+    provider: (row.provider as CostEntry['provider']) ?? 'openai',
     model: row.model,
     promptTokens: row.prompt_tokens,
     completionTokens: row.completion_tokens,
