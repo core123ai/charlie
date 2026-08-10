@@ -44,12 +44,79 @@ export async function extractFile(path: string): Promise<ExtractResult> {
  * strips the trailing spaces PDF extraction tends to leave behind.
  */
 export function normalizeText(raw: string): string {
-  return raw
-    .replace(/\r\n?/g, '\n')
-    .replace(/ /g, ' ')
+  return normalizeWithMap(raw).text
+}
+
+/**
+ * `normalizeText`, plus a table mapping every index in `raw` to its index in
+ * the normalized result (-1 where the character was dropped).
+ *
+ * This exists because the PDF extractor records where each run of text sits on
+ * the page, keyed by offset into the text it is building. The essay is stored
+ * normalized and annotations are anchored against *that* string, so without a
+ * remap the two offset spaces disagree: highlights land on the wrong words and
+ * drift further with every stripped space down the page.
+ *
+ * Why a two-pointer walk recovers the alignment exactly: every rule below
+ * either swaps a character one-for-one (CR to LF, non-breaking space to space)
+ * or deletes one (blanks before a newline, blank-line runs, the leading and
+ * trailing trim). Nothing is ever inserted or reordered. Apply the two swaps
+ * first and the normalized string is a strict subsequence of what remains, so
+ * walking the pair together lines them up with no guessing.
+ */
+export function normalizeWithMap(raw: string): { text: string; map: Int32Array } {
+  // The 1:1 swaps, applied up front so that only deletions remain. U+00A0 is
+  // written as an escape rather than the literal it used to be: invisible in a
+  // diff, and easy to destroy by accident when editing this line.
+  const swapped = raw.replace(/\r/g, '\n').replace(/\u00A0/g, ' ')
+
+  const text = swapped
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
+
+  const map = new Int32Array(raw.length).fill(-1)
+  let j = 0
+  for (let i = 0; i < swapped.length && j < text.length; i++) {
+    if (swapped[i] === text[j]) map[i] = j++
+  }
+
+  return { text, map }
+}
+
+/**
+ * Re-bases spans recorded against the raw text onto the normalized text.
+ * A span whose characters were all dropped (it held only whitespace) is
+ * discarded rather than collapsed onto a neighbour.
+ */
+export function remapSpans(spans: TextSpan[], map: Int32Array): TextSpan[] {
+  const out: TextSpan[] = []
+
+  for (const span of spans) {
+    const limit = Math.min(span.end, map.length)
+
+    let start = -1
+    for (let i = span.start; i < limit; i++) {
+      if (map[i] !== -1) {
+        start = map[i]
+        break
+      }
+    }
+    if (start === -1) continue
+
+    let end = start
+    for (let i = limit - 1; i >= span.start; i--) {
+      if (map[i] !== -1) {
+        end = map[i] + 1
+        break
+      }
+    }
+    if (end <= start) continue
+
+    out.push({ ...span, start, end })
+  }
+
+  return out
 }
 
 // ---------------------------------------------------------------------------
@@ -127,9 +194,15 @@ export async function extractPdf(path: string): Promise<ExtractResult> {
     page.cleanup()
   }
 
+  const pageCount = doc.numPages
   await doc.destroy()
 
-  const text = normalizeText(fullText)
+  // Normalize first, then re-base the span table onto the normalized string.
+  // The essay is stored as `text` and annotations are anchored against it, so
+  // the spans have to be indexed against the same string or every highlight in
+  // the annotated-PDF export lands slightly to the left of what it quotes.
+  const { text, map } = normalizeWithMap(fullText)
+  const normalizedSpans = remapSpans(spans, map)
 
   // A PDF that is really a photo of a page yields almost no text. Fall back to
   // OCR rather than handing the model an empty essay.
@@ -144,7 +217,7 @@ export async function extractPdf(path: string): Promise<ExtractResult> {
 
   return {
     text,
-    layout: { pageCount: doc.numPages, pageSizes, spans },
+    layout: { pageCount, pageSizes, spans: normalizedSpans },
     source: 'pdf',
     confidence: null
   }
