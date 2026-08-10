@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Annotation, CriterionScore, RubricVersion, Tone } from '@shared/types'
-import { computeCost, describeApiError, getClient, withRetry } from './openai'
+import { computeCost, describeApiError, getClient, tuningParams, withRetry } from './openai'
 
 // ---------------------------------------------------------------------------
 // Tone
@@ -272,9 +272,11 @@ export async function gradeEssay(req: GradeEssayRequest): Promise<GradeEssayResu
     client.chat.completions.create(
       {
         model: req.model,
-        // Low but non-zero: deterministic enough to be consistent across a
-        // batch, not so rigid that feedback becomes boilerplate.
-        temperature: 0.2,
+        // Legacy models get a low but non-zero temperature: consistent across a
+        // batch without turning feedback into boilerplate. The GPT-5 family
+        // takes no temperature at all, so consistency comes from the reasoning
+        // budget instead — medium is the grading default.
+        ...tuningParams(req.model, { temperature: 0.2, effort: 'medium' }),
         messages: [
           { role: 'system', content: buildSystemPrompt(req) },
           { role: 'user', content: buildUserPrompt(req) }

@@ -1,33 +1,21 @@
 import OpenAI from 'openai'
+import { priceFor } from '@shared/models'
 import { getApiKey } from '../db/repos/settings'
 
-/**
- * USD per 1M tokens. Used for the cost tracker and pre-batch estimates.
- * Prices change; unknown models fall back to GPT-4o's rate so an estimate is
- * never silently zero.
- */
-export const MODEL_PRICING: Record<string, { input: number; output: number }> = {
-  'gpt-4o': { input: 2.5, output: 10 },
-  'gpt-4o-mini': { input: 0.15, output: 0.6 },
-  'gpt-4.1': { input: 2, output: 8 },
-  'gpt-4.1-mini': { input: 0.4, output: 1.6 },
-  'gpt-4.1-nano': { input: 0.1, output: 0.4 },
-  'o4-mini': { input: 1.1, output: 4.4 }
-}
+// The model catalogue and the per-family parameter rules live in
+// `shared/models.ts` so the Settings dropdown reads the same list. Re-exported
+// here because this module is what the rest of `main/` already imports.
+export {
+  AVAILABLE_MODELS,
+  DEFAULT_MODEL,
+  MODEL_PRICING,
+  isReasoningModel,
+  priceFor,
+  tuningParams
+} from '@shared/models'
+export type { ModelPrice, TuningOptions, TuningParams } from '@shared/models'
 
-const FALLBACK_PRICING = MODEL_PRICING['gpt-4o']
-
-/** Models offered in Settings, cheapest-capable first in each tier. */
-export const AVAILABLE_MODELS = [
-  { id: 'gpt-4o', label: 'GPT-4o — best judgement (recommended)' },
-  { id: 'gpt-4.1', label: 'GPT-4.1 — strong, long context' },
-  { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini — fast and inexpensive' },
-  { id: 'gpt-4o-mini', label: 'GPT-4o mini — cheapest' }
-]
-
-export function priceFor(model: string): { input: number; output: number } {
-  return MODEL_PRICING[model] ?? FALLBACK_PRICING
-}
+import { tuningParams } from '@shared/models'
 
 export function computeCost(model: string, promptTokens: number, completionTokens: number): number {
   const price = priceFor(model)
@@ -67,7 +55,10 @@ export async function testApiKey(model: string): Promise<{ ok: boolean; message:
     await client.chat.completions.create({
       model,
       messages: [{ role: 'user', content: 'ping' }],
-      max_tokens: 1
+      // A reasoning model spends its budget thinking before it emits anything,
+      // so a 1-token cap would come back empty. 16 is still effectively free
+      // and proves the round trip.
+      ...tuningParams(model, { maxOutputTokens: 16, effort: 'low' })
     })
     return { ok: true, message: `Connected. ${model} is responding.` }
   } catch (error) {

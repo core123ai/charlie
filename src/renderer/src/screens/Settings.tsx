@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AppSettings, Tone } from '@shared/types'
+import { AVAILABLE_MODELS } from '@shared/models'
 import {
   Badge,
   Button,
@@ -13,14 +14,6 @@ import {
 } from '../design-system'
 import { api, formatUsd, useQuery } from '../lib/api'
 import { CsvFormatsPanel } from './CsvFormats'
-
-/** Mirrors AVAILABLE_MODELS in the main process; kept here to avoid an IPC hop. */
-const MODELS = [
-  { id: 'gpt-4o', label: 'GPT-4o — best judgement (recommended)' },
-  { id: 'gpt-4.1', label: 'GPT-4.1 — strong, long context' },
-  { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini — fast and inexpensive' },
-  { id: 'gpt-4o-mini', label: 'GPT-4o mini — cheapest' }
-]
 
 const TONES: { value: Tone; label: string; blurb: string }[] = [
   {
@@ -169,7 +162,7 @@ export function SettingsScreen(): JSX.Element {
               hint="Cheaper models are noticeably less consistent on nuanced argumentation."
             >
               <Select value={draft.model} onChange={(e) => void patch({ model: e.target.value })}>
-                {MODELS.map((model) => (
+                {AVAILABLE_MODELS.map((model) => (
                   <option key={model.id} value={model.id}>
                     {model.label}
                   </option>

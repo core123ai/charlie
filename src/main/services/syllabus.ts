@@ -3,7 +3,7 @@ import type { ParsedSyllabusItem, SyllabusParseRequest } from '@shared/ipc'
 import { createAssignment } from '../db/repos/assignments'
 import { recordCost } from '../db/repos/grades'
 import { getSettings } from '../db/repos/settings'
-import { computeCost, describeApiError, getClient, withRetry } from './openai'
+import { computeCost, describeApiError, getClient, tuningParams, withRetry } from './openai'
 
 /**
  * Turns a pasted syllabus into calendar entries.
@@ -120,7 +120,9 @@ async function parseSyllabusWithAi(req: SyllabusParseRequest): Promise<ParsedSyl
   const completion = await withRetry(() =>
     client.chat.completions.create({
       model: settings.model,
-      temperature: 0,
+      // Extraction, not judgement — no sampling spread on legacy models, and
+      // the cheapest reasoning budget on the GPT-5 family.
+      ...tuningParams(settings.model, { temperature: 0, effort: 'low' }),
       messages: [
         {
           role: 'system',

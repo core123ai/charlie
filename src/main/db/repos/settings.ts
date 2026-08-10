@@ -2,11 +2,12 @@ import { app, safeStorage } from 'electron'
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AppSettings, CsvFormat } from '@shared/types'
+import { DEFAULT_MODEL } from '@shared/models'
 import { getDb, now, parseJson } from '../index'
 
 /** Values used until the teacher changes anything in Settings. */
 const DEFAULTS: Omit<AppSettings, 'hasApiKey'> = {
-  model: 'gpt-4o',
+  model: DEFAULT_MODEL,
   defaultTone: 'balanced',
   teacherName: '',
   schoolYear: '',
