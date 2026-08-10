@@ -1,0 +1,449 @@
+/* ==========================================================================
+   Charlie — application shell
+   The nav rail, top bar, and content frame. Component styling lives in the
+   design system; this file is only about the room's architecture.
+   ========================================================================== */
+
+.app {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+}
+
+/* --------------------------------------------------------------------------
+   Nav rail
+   -------------------------------------------------------------------------- */
+
+.nav {
+  position: relative;
+  z-index: var(--z-nav);
+  display: flex;
+  flex-direction: column;
+  width: 236px;
+  padding: var(--space-4) var(--space-3);
+  gap: var(--space-2);
+  background: var(--glass-2);
+  backdrop-filter: blur(var(--blur-xl)) saturate(175%);
+  -webkit-backdrop-filter: blur(var(--blur-xl)) saturate(175%);
+  border-right: 1px solid var(--edge-hairline);
+  box-shadow: 1px 0 0 var(--edge-soft);
+  transition: width var(--dur-slow) var(--ease-glass);
+}
+
+.nav--collapsed {
+  width: 68px;
+}
+
+.nav__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-4);
+  min-width: 0;
+}
+
+/* The mark: a rounded glass tile with a lit top edge, matching the buttons. */
+.nav__mark {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: var(--radius-md);
+  background: var(--accent-gradient);
+  color: #fff;
+  font-weight: var(--weight-bold);
+  font-size: var(--text-md);
+  letter-spacing: var(--tracking-tight);
+  box-shadow:
+    var(--shadow-md),
+    inset 0 1.5px 0 rgb(255 255 255 / 0.5),
+    inset 0 -2px 6px rgb(0 0 0 / 0.16),
+    0 6px 18px -6px var(--accent-glow);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+}
+
+.nav__wordmark {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  opacity: 1;
+  transition: opacity var(--dur-fast) var(--ease-glass);
+}
+
+.nav--collapsed .nav__wordmark {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.nav__name {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  color: var(--text-strong);
+  line-height: 1.1;
+}
+
+.nav__tagline {
+  font-size: var(--text-2xs);
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.nav__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav__group-label {
+  padding: var(--space-4) var(--space-3) var(--space-2);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  opacity: 1;
+  transition: opacity var(--dur-fast) var(--ease-glass);
+}
+
+.nav--collapsed .nav__group-label {
+  opacity: 0;
+  height: var(--space-4);
+  padding: 0;
+  overflow: hidden;
+}
+
+.nav__item {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 38px;
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    color var(--dur-base) var(--ease-glass),
+    background var(--dur-base) var(--ease-glass),
+    border-color var(--dur-base) var(--ease-glass),
+    box-shadow var(--dur-base) var(--ease-glass),
+    transform var(--dur-fast) var(--ease-spring);
+}
+
+.nav__item:hover:not(.nav__item--active) {
+  color: var(--text-strong);
+  background: var(--glass-2);
+  border-color: var(--edge-soft);
+  box-shadow: var(--shadow-xs), var(--inset-gloss);
+  transform: translateX(2px);
+}
+
+.nav__item:active {
+  transform: scale(0.985);
+}
+
+/* Active: a lit pane of tinted glass with a glowing leading rail. */
+.nav__item--active {
+  color: var(--text-strong);
+  background: linear-gradient(100deg, var(--accent-soft), transparent 78%), var(--glass-1);
+  border-color: var(--edge-bright);
+  box-shadow: var(--shadow-sm), var(--inset-gloss-strong);
+}
+
+.nav__item--active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-gradient);
+  box-shadow: 0 0 12px -1px var(--accent-glow);
+}
+
+.nav__icon {
+  display: flex;
+  flex: none;
+  width: 18px;
+  justify-content: center;
+  transition: transform var(--dur-base) var(--ease-spring);
+}
+
+.nav__item:hover .nav__icon {
+  transform: scale(1.12);
+}
+
+.nav__item--active .nav__icon {
+  color: var(--accent);
+}
+
+.nav__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 1;
+  transition: opacity var(--dur-fast) var(--ease-glass);
+}
+
+.nav--collapsed .nav__label {
+  opacity: 0;
+}
+
+/* Count pill on the right of a nav item (e.g. essays awaiting grading). */
+.nav__count {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  flex: none;
+}
+
+.nav--collapsed .nav__count {
+  display: none;
+}
+
+.nav__footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+}
+
+/* Cost readout pinned to the bottom of the rail. */
+.nav__cost {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--glass-sunken);
+  border: 1px solid var(--edge-hairline);
+  box-shadow: var(--inset-sunken);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.nav--collapsed .nav__cost {
+  justify-content: center;
+  padding: var(--space-2);
+}
+
+.nav--collapsed .nav__cost span:last-child {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   Main column
+   -------------------------------------------------------------------------- */
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  flex: none;
+  min-width: 0;
+}
+
+.topbar__title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.topbar__heading {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  color: var(--text-strong);
+  line-height: 1.15;
+}
+
+.topbar__sub {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.topbar__actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--space-6) var(--space-6);
+  overflow: auto;
+}
+
+/* A full-height content area that manages its own internal scrolling. */
+.content--fixed {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* --------------------------------------------------------------------------
+   Common screen scaffolding
+   -------------------------------------------------------------------------- */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-height: 0;
+}
+
+.screen--fill {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Responsive card grids used by dashboard, rubrics, prompts. */
+.grid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-4);
+}
+
+.grid-cards--wide {
+  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+}
+
+.grid-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--space-4);
+}
+
+/* Two-pane master/detail used by rubrics, binder, grading. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(260px, 330px) 1fr;
+  gap: var(--space-4);
+  flex: 1;
+  min-height: 0;
+}
+
+.split--narrow {
+  grid-template-columns: minmax(220px, 270px) 1fr;
+}
+
+.split > * {
+  min-height: 0;
+  min-width: 0;
+}
+
+/* A scrollable list inside a panel body. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+}
+
+.list__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  cursor: pointer;
+  min-width: 0;
+  transition:
+    background var(--dur-fast) var(--ease-glass),
+    border-color var(--dur-fast) var(--ease-glass),
+    transform var(--dur-fast) var(--ease-glass);
+}
+
+.list__row:hover {
+  background: var(--glass-2);
+  border-color: var(--edge-soft);
+  transform: translateX(2px);
+}
+
+.list__row--active {
+  background: linear-gradient(100deg, var(--accent-soft), transparent 82%), var(--glass-1);
+  border-color: var(--edge-bright);
+  box-shadow: var(--shadow-xs), var(--inset-gloss);
+}
+
+.list__row--active:hover {
+  transform: none;
+}
+
+/* A colored dot standing in for a class. */
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+  box-shadow: 0 0 8px -1px currentColor;
+}
+
+/* --------------------------------------------------------------------------
+   Utility text
+   -------------------------------------------------------------------------- */
+
+.muted {
+  color: var(--text-secondary);
+}
+
+.faint {
+  color: var(--text-tertiary);
+}
+
+.small {
+  font-size: var(--text-xs);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.nowrap {
+  white-space: nowrap;
+}

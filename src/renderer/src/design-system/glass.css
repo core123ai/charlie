@@ -1,0 +1,1469 @@
+/* ==========================================================================
+   Charlie — glass component layer
+   Every surface in the app is one of these. The recipe is consistent:
+     translucent gradient fill + backdrop blur + lit top edge + soft wide shadow
+   and every interactive one lifts, glows, and catches a sheen on hover.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Surface — the shared foundation for panels, cards, buttons, inputs.
+   -------------------------------------------------------------------------- */
+
+.cx-surface {
+  position: relative;
+  isolation: isolate;
+  background: var(--glass-1);
+  backdrop-filter: blur(var(--blur-md)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--blur-md)) saturate(180%);
+  border: 1px solid var(--edge-bright);
+  box-shadow: var(--shadow-md), var(--inset-gloss);
+  border-radius: var(--radius-lg);
+}
+
+.cx-surface--2 {
+  background: var(--glass-2);
+  box-shadow: var(--shadow-sm), var(--inset-gloss);
+}
+
+.cx-surface--3 {
+  background: var(--glass-3);
+  border-color: var(--edge-soft);
+  box-shadow: var(--shadow-xs), var(--inset-gloss);
+}
+
+.cx-surface--sunken {
+  background: var(--glass-sunken);
+  border-color: var(--edge-hairline);
+  box-shadow: var(--inset-sunken);
+}
+
+/* The specular highlight: a soft ellipse of light on the top edge, as if a
+   window were reflecting off the pane. Applied via ::before so it sits above
+   the fill but below content. */
+.cx-gloss::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 58%;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  /* Fades to zero-alpha white, not `transparent` — the keyword is transparent
+     black and would dirty the highlight as it falls off. */
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.5) 0%,
+    rgb(255 255 255 / 0.16) 42%,
+    rgb(255 255 255 / 0) 100%
+  );
+  -webkit-mask-image: radial-gradient(120% 100% at 50% 0%, #000 38%, transparent 76%);
+  mask-image: radial-gradient(120% 100% at 50% 0%, #000 38%, transparent 76%);
+}
+
+:root[data-theme='obsidian'] .cx-gloss::before {
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.14) 0%,
+    rgb(255 255 255 / 0.05) 42%,
+    rgb(255 255 255 / 0) 100%
+  );
+}
+
+/* The sheen: a band of light that sweeps across on hover. */
+.cx-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+  background: linear-gradient(
+    100deg,
+    rgb(255 255 255 / 0) 32%,
+    rgb(255 255 255 / 0.42) 48%,
+    rgb(255 255 255 / 0.62) 52%,
+    rgb(255 255 255 / 0) 68%
+  );
+  background-size: 220% 100%;
+  background-position: -120% 0;
+  opacity: 0;
+  transition:
+    opacity var(--dur-fast) var(--ease-glass),
+    background-position var(--dur-slower) var(--ease-glass);
+}
+
+.cx-sheen:hover::after {
+  opacity: 1;
+  background-position: 160% 0;
+}
+
+:root[data-theme='obsidian'] .cx-sheen::after {
+  background: linear-gradient(
+    100deg,
+    rgb(255 255 255 / 0) 32%,
+    rgb(255 255 255 / 0.1) 48%,
+    rgb(255 255 255 / 0.18) 52%,
+    rgb(255 255 255 / 0) 68%
+  );
+  background-size: 220% 100%;
+  background-position: -120% 0;
+}
+
+/* ==========================================================================
+   Panel — the large structural container.
+   ========================================================================== */
+
+.cx-panel {
+  composes: cx-surface;
+  position: relative;
+  isolation: isolate;
+  background: var(--glass-1);
+  backdrop-filter: blur(var(--blur-lg)) saturate(175%);
+  -webkit-backdrop-filter: blur(var(--blur-lg)) saturate(175%);
+  border: 1px solid var(--edge-bright);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg), var(--inset-gloss);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.cx-panel__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6);
+  border-bottom: 1px solid var(--edge-hairline);
+  flex: none;
+}
+
+.cx-panel__title {
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  color: var(--text-strong);
+}
+
+.cx-panel__subtitle {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  font-weight: var(--weight-normal);
+}
+
+.cx-panel__actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cx-panel__body {
+  padding: var(--space-6);
+  min-height: 0;
+  flex: 1;
+}
+
+.cx-panel__body--flush {
+  padding: 0;
+}
+
+.cx-panel__footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-6);
+  border-top: 1px solid var(--edge-hairline);
+  flex: none;
+}
+
+/* ==========================================================================
+   Card — a smaller, interactive surface.
+   ========================================================================== */
+
+.cx-card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--glass-2);
+  backdrop-filter: blur(var(--blur-md)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--blur-md)) saturate(180%);
+  border: 1px solid var(--edge-soft);
+  box-shadow: var(--shadow-sm), var(--inset-gloss);
+  transition:
+    transform var(--dur-base) var(--ease-glass),
+    box-shadow var(--dur-base) var(--ease-glass),
+    border-color var(--dur-base) var(--ease-glass),
+    background var(--dur-base) var(--ease-glass);
+}
+
+.cx-card--interactive {
+  cursor: pointer;
+}
+
+.cx-card--interactive:hover {
+  transform: translateY(-3px);
+  border-color: var(--edge-bright);
+  background: var(--glass-1);
+  box-shadow:
+    var(--shadow-lg),
+    var(--inset-gloss-strong),
+    0 0 0 1px var(--accent-soft);
+}
+
+.cx-card--interactive:active {
+  transform: translateY(-1px) scale(0.995);
+  transition-duration: var(--dur-instant);
+}
+
+.cx-card--selected {
+  border-color: transparent;
+  box-shadow:
+    var(--shadow-lg),
+    var(--inset-gloss-strong),
+    0 0 0 1.5px var(--accent),
+    0 0 28px -6px var(--accent-glow);
+}
+
+/* A thin colored bar down the leading edge — used for class color coding. */
+.cx-card--accented::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: var(--space-4);
+  bottom: var(--space-4);
+  width: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--card-accent, var(--accent));
+  box-shadow: 0 0 12px -2px var(--card-accent, var(--accent));
+}
+
+.cx-card__title {
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-snug);
+  color: var(--text-strong);
+}
+
+.cx-card__meta {
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+}
+
+/* ==========================================================================
+   Button — the glossy centerpiece.
+   ========================================================================== */
+
+.cx-btn {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+  height: 36px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--edge-bright);
+  background: var(--glass-1);
+  backdrop-filter: blur(var(--blur-md)) saturate(185%);
+  -webkit-backdrop-filter: blur(var(--blur-md)) saturate(185%);
+  box-shadow: var(--shadow-sm), var(--inset-gloss);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-snug);
+  white-space: nowrap;
+  cursor: pointer;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  transition:
+    transform var(--dur-base) var(--ease-glass),
+    box-shadow var(--dur-base) var(--ease-glass),
+    border-color var(--dur-base) var(--ease-glass),
+    filter var(--dur-base) var(--ease-glass),
+    background var(--dur-base) var(--ease-glass);
+}
+
+.cx-btn:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  border-color: var(--edge-bright);
+  box-shadow:
+    var(--shadow-md),
+    var(--inset-gloss-strong),
+    0 6px 22px -8px var(--accent-glow);
+}
+
+/* Press: settle back down, slightly compressed, fast enough to feel physical. */
+.cx-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.975);
+  box-shadow: var(--shadow-xs), var(--inset-sunken);
+  transition-duration: var(--dur-instant);
+}
+
+.cx-btn:disabled,
+.cx-btn[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.5;
+  filter: saturate(0.5);
+  transform: none;
+}
+
+/* Sizes */
+.cx-btn--xs {
+  height: 26px;
+  padding: 0 var(--space-2);
+  font-size: var(--text-2xs);
+  border-radius: var(--radius-sm);
+  gap: var(--space-1);
+}
+
+.cx-btn--sm {
+  height: 31px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-xs);
+  border-radius: var(--radius-sm);
+}
+
+.cx-btn--lg {
+  height: 44px;
+  padding: 0 var(--space-6);
+  font-size: var(--text-base);
+  border-radius: var(--radius-lg);
+}
+
+.cx-btn--pill {
+  border-radius: var(--radius-pill);
+}
+
+.cx-btn--block {
+  display: flex;
+  width: 100%;
+}
+
+.cx-btn--icon {
+  width: 36px;
+  padding: 0;
+}
+
+.cx-btn--icon.cx-btn--xs {
+  width: 26px;
+}
+.cx-btn--icon.cx-btn--sm {
+  width: 31px;
+}
+.cx-btn--icon.cx-btn--lg {
+  width: 44px;
+}
+
+/* --- Primary: tinted glass over the accent gradient --------------------- */
+
+.cx-btn--primary {
+  border-color: transparent;
+  color: var(--text-on-accent);
+  background: var(--accent-gradient);
+  box-shadow:
+    var(--shadow-md),
+    inset 0 1px 0 rgb(255 255 255 / 0.42),
+    inset 0 -2px 6px rgb(0 0 0 / 0.14),
+    0 6px 20px -8px var(--accent-glow);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.14);
+}
+
+.cx-btn--primary:hover:not(:disabled) {
+  filter: brightness(1.07) saturate(1.06);
+  box-shadow:
+    var(--shadow-lg),
+    inset 0 1.5px 0 rgb(255 255 255 / 0.55),
+    inset 0 -2px 6px rgb(0 0 0 / 0.16),
+    0 12px 34px -10px var(--accent-glow);
+}
+
+.cx-btn--primary:active:not(:disabled) {
+  filter: brightness(0.97);
+  box-shadow:
+    var(--shadow-xs),
+    inset 0 2px 6px rgb(0 0 0 / 0.2),
+    inset 0 1px 0 rgb(255 255 255 / 0.2);
+}
+
+/* --- Tonal variants: soft colored glass --------------------------------- */
+
+.cx-btn--success {
+  color: var(--success);
+  background:
+    linear-gradient(148deg, var(--success-soft), transparent 140%),
+    var(--glass-1);
+}
+.cx-btn--success:hover:not(:disabled) {
+  box-shadow: var(--shadow-md), var(--inset-gloss-strong), 0 6px 22px -8px var(--success-glow);
+}
+
+.cx-btn--warning {
+  color: var(--warning);
+  background:
+    linear-gradient(148deg, var(--warning-soft), transparent 140%),
+    var(--glass-1);
+}
+.cx-btn--warning:hover:not(:disabled) {
+  box-shadow: var(--shadow-md), var(--inset-gloss-strong), 0 6px 22px -8px var(--warning-glow);
+}
+
+.cx-btn--danger {
+  color: var(--danger);
+  background:
+    linear-gradient(148deg, var(--danger-soft), transparent 140%),
+    var(--glass-1);
+}
+.cx-btn--danger:hover:not(:disabled) {
+  box-shadow: var(--shadow-md), var(--inset-gloss-strong), 0 6px 22px -8px var(--danger-glow);
+}
+
+.cx-btn--accent {
+  color: var(--accent-text);
+  background:
+    linear-gradient(148deg, var(--accent-soft), transparent 140%),
+    var(--glass-1);
+}
+
+/* --- Ghost: no chrome until you touch it -------------------------------- */
+
+.cx-btn--ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--text-secondary);
+}
+
+.cx-btn--ghost:hover:not(:disabled) {
+  color: var(--text-strong);
+  background: var(--glass-2);
+  border-color: var(--edge-soft);
+  backdrop-filter: blur(var(--blur-sm)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--blur-sm)) saturate(160%);
+  box-shadow: var(--shadow-sm), var(--inset-gloss);
+}
+
+/* --- Busy state: shimmer instead of a spinner replacing the label ------- */
+
+.cx-btn--busy {
+  cursor: progress;
+  pointer-events: none;
+}
+
+.cx-btn--busy .cx-btn__label {
+  opacity: 0.72;
+}
+
+.cx-btn__spinner {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1.75px solid currentColor;
+  border-top-color: transparent;
+  opacity: 0.85;
+  animation: cx-spin 620ms linear infinite;
+  flex: none;
+}
+
+.cx-btn__label {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  transition: opacity var(--dur-base) var(--ease-glass);
+}
+
+.cx-btn__icon {
+  display: inline-flex;
+  flex: none;
+  transition: transform var(--dur-base) var(--ease-spring);
+}
+
+.cx-btn:hover:not(:disabled) .cx-btn__icon {
+  transform: scale(1.12);
+}
+
+/* ==========================================================================
+   Icon-only nav / toolbar buttons that sit inside glass already.
+   ========================================================================== */
+
+.cx-iconbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease-glass),
+    background var(--dur-fast) var(--ease-glass),
+    border-color var(--dur-fast) var(--ease-glass),
+    transform var(--dur-fast) var(--ease-spring);
+}
+
+.cx-iconbtn:hover {
+  color: var(--text-strong);
+  background: var(--glass-2);
+  border-color: var(--edge-soft);
+  transform: scale(1.08);
+}
+
+.cx-iconbtn:active {
+  transform: scale(0.94);
+}
+
+.cx-iconbtn--danger:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: transparent;
+}
+
+/* ==========================================================================
+   Form fields — sunken glass, so inputs read as recessed and buttons raised.
+   ========================================================================== */
+
+.cx-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.cx-field__label {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--text-secondary);
+  letter-spacing: var(--tracking-snug);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cx-field__hint {
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  line-height: var(--leading-snug);
+}
+
+.cx-field__error {
+  font-size: var(--text-xs);
+  color: var(--danger);
+}
+
+.cx-input,
+.cx-textarea,
+.cx-select {
+  width: 100%;
+  min-width: 0;
+  padding: 0 var(--space-3);
+  height: 36px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--edge-hairline);
+  background: var(--glass-sunken);
+  backdrop-filter: blur(var(--blur-sm));
+  -webkit-backdrop-filter: blur(var(--blur-sm));
+  box-shadow: var(--inset-sunken);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  transition:
+    border-color var(--dur-base) var(--ease-glass),
+    box-shadow var(--dur-base) var(--ease-glass),
+    background var(--dur-base) var(--ease-glass);
+}
+
+.cx-textarea {
+  height: auto;
+  min-height: 88px;
+  padding: var(--space-3);
+  line-height: var(--leading-normal);
+  resize: vertical;
+  font-family: inherit;
+}
+
+.cx-select {
+  appearance: none;
+  padding-right: var(--space-8);
+  cursor: pointer;
+  /* Chevron drawn inline so it inherits the theme's text color. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%236b7280' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--space-3) center;
+}
+
+.cx-input::placeholder,
+.cx-textarea::placeholder {
+  color: var(--text-disabled);
+}
+
+.cx-input:hover,
+.cx-textarea:hover,
+.cx-select:hover {
+  border-color: var(--edge-strong);
+}
+
+.cx-input:focus,
+.cx-textarea:focus,
+.cx-select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--inset-sunken), var(--focus-ring);
+}
+
+.cx-input:disabled,
+.cx-textarea:disabled,
+.cx-select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cx-input--invalid,
+.cx-textarea--invalid {
+  border-color: var(--danger);
+}
+
+.cx-input--sm {
+  height: 30px;
+  font-size: var(--text-xs);
+  border-radius: var(--radius-sm);
+}
+
+/* Search field with a leading glyph. */
+.cx-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.cx-search__icon {
+  position: absolute;
+  left: var(--space-3);
+  display: flex;
+  color: var(--text-tertiary);
+  pointer-events: none;
+  transition: color var(--dur-base) var(--ease-glass);
+}
+
+.cx-search:focus-within .cx-search__icon {
+  color: var(--accent);
+}
+
+.cx-search .cx-input {
+  padding-left: calc(var(--space-3) * 2 + 14px);
+}
+
+/* --- Toggle switch ------------------------------------------------------ */
+
+.cx-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.cx-switch__track {
+  position: relative;
+  width: 40px;
+  height: 23px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--glass-sunken);
+  border: 1px solid var(--edge-hairline);
+  box-shadow: var(--inset-sunken);
+  transition:
+    background var(--dur-base) var(--ease-glass),
+    border-color var(--dur-base) var(--ease-glass),
+    box-shadow var(--dur-base) var(--ease-glass);
+}
+
+.cx-switch__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #fff, #e8edf6);
+  box-shadow:
+    0 1px 3px rgb(18 27 52 / 0.28),
+    inset 0 1px 0 rgb(255 255 255 / 0.9);
+  transition: transform var(--dur-base) var(--ease-spring);
+}
+
+.cx-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.cx-switch input:checked + .cx-switch__track {
+  background: var(--accent-gradient);
+  border-color: transparent;
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 0.16),
+    0 0 16px -4px var(--accent-glow);
+}
+
+.cx-switch input:checked + .cx-switch__track .cx-switch__thumb {
+  transform: translateX(17px);
+}
+
+.cx-switch input:focus-visible + .cx-switch__track {
+  box-shadow: var(--focus-ring);
+}
+
+.cx-switch__label {
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+}
+
+/* --- Slider ------------------------------------------------------------- */
+
+.cx-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cx-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-sunken);
+  border: 1px solid var(--edge-hairline);
+  box-shadow: var(--inset-sunken);
+}
+
+.cx-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #fff, #dfe6f2);
+  border: 1px solid var(--edge-strong);
+  box-shadow:
+    0 2px 6px rgb(18 27 52 / 0.24),
+    inset 0 1px 0 rgb(255 255 255 / 0.95);
+  transition:
+    transform var(--dur-fast) var(--ease-spring),
+    box-shadow var(--dur-fast) var(--ease-glass);
+}
+
+.cx-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.14);
+  box-shadow:
+    0 3px 12px rgb(18 27 52 / 0.28),
+    0 0 0 6px var(--accent-soft),
+    inset 0 1px 0 rgb(255 255 255 / 0.95);
+}
+
+.cx-slider:active::-webkit-slider-thumb {
+  transform: scale(1.02);
+}
+
+/* ==========================================================================
+   Segmented control — for tone, view mode, month/year toggles.
+   ========================================================================== */
+
+.cx-segmented {
+  position: relative;
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--radius-md);
+  background: var(--glass-sunken);
+  border: 1px solid var(--edge-hairline);
+  box-shadow: var(--inset-sunken);
+}
+
+.cx-segmented__option {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 28px;
+  padding: 0 var(--space-3);
+  border: none;
+  background: transparent;
+  border-radius: calc(var(--radius-md) - 3px);
+  color: var(--text-tertiary);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color var(--dur-base) var(--ease-glass),
+    transform var(--dur-fast) var(--ease-spring);
+}
+
+.cx-segmented__option:hover:not(.cx-segmented__option--active) {
+  color: var(--text-primary);
+}
+
+.cx-segmented__option:active {
+  transform: scale(0.96);
+}
+
+.cx-segmented__option--active {
+  color: var(--text-strong);
+}
+
+/* The moving pill sits behind the labels and slides between them. */
+.cx-segmented__thumb {
+  position: absolute;
+  z-index: 0;
+  top: 3px;
+  bottom: 3px;
+  border-radius: calc(var(--radius-md) - 3px);
+  background: var(--glass-1);
+  border: 1px solid var(--edge-bright);
+  box-shadow: var(--shadow-sm), var(--inset-gloss);
+  transition:
+    left var(--dur-base) var(--ease-glass),
+    width var(--dur-base) var(--ease-glass);
+}
+
+/* ==========================================================================
+   Badges & chips
+   ========================================================================== */
+
+.cx-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 20px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+  border: 1px solid var(--edge-hairline);
+  background: var(--glass-2);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  flex: none;
+}
+
+.cx-badge--accent {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+.cx-badge--success {
+  color: var(--success);
+  background: var(--success-soft);
+  border-color: transparent;
+}
+.cx-badge--warning {
+  color: var(--warning);
+  background: var(--warning-soft);
+  border-color: transparent;
+}
+.cx-badge--danger {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: transparent;
+}
+.cx-badge--violet {
+  color: var(--violet);
+  background: var(--violet-soft);
+  border-color: transparent;
+}
+
+.cx-badge__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px -1px currentColor;
+  flex: none;
+}
+
+/* A dismissible filter chip. */
+.cx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 26px;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  border: 1px solid var(--edge-soft);
+  background: var(--glass-2);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-xs), var(--inset-gloss);
+  transition:
+    transform var(--dur-fast) var(--ease-spring),
+    box-shadow var(--dur-fast) var(--ease-glass);
+  animation: cx-pop var(--dur-base) var(--ease-spring) both;
+}
+
+.cx-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm), var(--inset-gloss-strong);
+}
+
+.cx-chip__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-glass),
+    color var(--dur-fast) var(--ease-glass);
+}
+
+.cx-chip__close:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* ==========================================================================
+   Progress
+   ========================================================================== */
+
+.cx-progress {
+  position: relative;
+  width: 100%;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-sunken);
+  border: 1px solid var(--edge-hairline);
+  box-shadow: var(--inset-sunken);
+  overflow: hidden;
+}
+
+.cx-progress__fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent-gradient);
+  box-shadow: 0 0 12px -2px var(--accent-glow);
+  transition: width var(--dur-slow) var(--ease-glass);
+  position: relative;
+  overflow: hidden;
+}
+
+/* Indeterminate / in-flight batches get a travelling shimmer. */
+.cx-progress--active .cx-progress__fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 255 255 / 0.45) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: cx-shimmer 1.5s linear infinite;
+}
+
+.cx-progress--success .cx-progress__fill {
+  background: linear-gradient(145deg, hsl(var(--hue-teal) 70% 52%), hsl(var(--hue-teal) 74% 38%));
+  box-shadow: 0 0 12px -2px var(--success-glow);
+}
+
+.cx-progress--warning .cx-progress__fill {
+  background: linear-gradient(145deg, hsl(var(--hue-amber) 96% 62%), hsl(var(--hue-amber) 92% 46%));
+  box-shadow: 0 0 12px -2px var(--warning-glow);
+}
+
+.cx-progress--lg {
+  height: 11px;
+}
+
+/* Circular variant for the dashboard tiles. */
+.cx-ring {
+  transform: rotate(-90deg);
+}
+
+.cx-ring__track {
+  stroke: var(--edge-strong);
+  opacity: 0.35;
+}
+
+.cx-ring__fill {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 5px var(--accent-glow));
+  transition: stroke-dashoffset var(--dur-slower) var(--ease-glass);
+}
+
+/* ==========================================================================
+   Modal & drawer
+   ========================================================================== */
+
+.cx-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-8);
+  background: rgb(12 18 34 / 0.34);
+  backdrop-filter: blur(6px) saturate(120%);
+  -webkit-backdrop-filter: blur(6px) saturate(120%);
+  animation: cx-fade var(--dur-base) var(--ease-glass) both;
+}
+
+.cx-modal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 560px);
+  max-height: min(88vh, 900px);
+  border-radius: var(--radius-2xl);
+  background: var(--glass-1);
+  backdrop-filter: blur(var(--blur-xl)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--blur-xl)) saturate(180%);
+  border: 1px solid var(--edge-bright);
+  box-shadow: var(--shadow-xl), var(--inset-gloss-strong);
+  animation: cx-rise var(--dur-slow) var(--ease-glass) both;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.cx-modal--sm {
+  width: min(100%, 420px);
+}
+.cx-modal--lg {
+  width: min(100%, 800px);
+}
+.cx-modal--xl {
+  width: min(100%, 1100px);
+}
+
+.cx-modal__header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-6) var(--space-4);
+  flex: none;
+}
+
+.cx-modal__title {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  color: var(--text-strong);
+}
+
+.cx-modal__description {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  line-height: var(--leading-snug);
+}
+
+.cx-modal__body {
+  padding: 0 var(--space-6) var(--space-2);
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+}
+
+.cx-modal__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-6);
+  margin-top: var(--space-2);
+  border-top: 1px solid var(--edge-hairline);
+  flex: none;
+}
+
+.cx-modal__close {
+  margin-left: auto;
+}
+
+/* Right-hand drawer, used by the grading review pane. */
+.cx-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 640px);
+  background: var(--glass-1);
+  backdrop-filter: blur(var(--blur-xl)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--blur-xl)) saturate(180%);
+  border-left: 1px solid var(--edge-bright);
+  box-shadow: var(--shadow-xl);
+  animation: cx-slide-in-right var(--dur-slow) var(--ease-glass) both;
+}
+
+/* ==========================================================================
+   Tabs
+   ========================================================================== */
+
+.cx-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--edge-hairline);
+  padding: 0 var(--space-2);
+}
+
+.cx-tab {
+  position: relative;
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--dur-base) var(--ease-glass);
+}
+
+.cx-tab:hover {
+  color: var(--text-primary);
+}
+
+.cx-tab--active {
+  color: var(--text-strong);
+}
+
+/* The underline glows and slides rather than snapping. */
+.cx-tab--active::after {
+  content: '';
+  position: absolute;
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: -1px;
+  height: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-gradient);
+  box-shadow: 0 0 10px -1px var(--accent-glow);
+  animation: cx-fade var(--dur-base) var(--ease-glass) both;
+}
+
+/* ==========================================================================
+   Table
+   ========================================================================== */
+
+.cx-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-sm);
+}
+
+.cx-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  text-align: left;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  background: var(--glass-2);
+  backdrop-filter: blur(var(--blur-md)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--blur-md)) saturate(180%);
+  border-bottom: 1px solid var(--edge-hairline);
+  white-space: nowrap;
+}
+
+.cx-table tbody td {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--edge-hairline);
+  color: var(--text-primary);
+  vertical-align: middle;
+}
+
+.cx-table tbody tr {
+  transition: background var(--dur-fast) var(--ease-glass);
+}
+
+.cx-table tbody tr:hover {
+  background: var(--glass-3);
+}
+
+.cx-table tbody tr[data-clickable='true'] {
+  cursor: pointer;
+}
+
+.cx-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.cx-table__num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Toast
+   ========================================================================== */
+
+.cx-toaster {
+  position: fixed;
+  bottom: var(--space-6);
+  right: var(--space-6);
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-3);
+  pointer-events: none;
+  max-width: 380px;
+}
+
+.cx-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--glass-1);
+  backdrop-filter: blur(var(--blur-xl)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--blur-xl)) saturate(180%);
+  border: 1px solid var(--edge-bright);
+  box-shadow: var(--shadow-xl), var(--inset-gloss);
+  animation: cx-slide-in-right var(--dur-slow) var(--ease-spring) both;
+}
+
+.cx-toast--leaving {
+  animation: cx-fade var(--dur-base) var(--ease-glass) reverse both;
+}
+
+.cx-toast__icon {
+  display: flex;
+  flex: none;
+  margin-top: 1px;
+}
+
+.cx-toast--success .cx-toast__icon {
+  color: var(--success);
+}
+.cx-toast--error .cx-toast__icon {
+  color: var(--danger);
+}
+.cx-toast--warning .cx-toast__icon {
+  color: var(--warning);
+}
+.cx-toast--info .cx-toast__icon {
+  color: var(--accent);
+}
+
+.cx-toast__body {
+  min-width: 0;
+  flex: 1;
+}
+
+.cx-toast__title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text-strong);
+}
+
+.cx-toast__message {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  line-height: var(--leading-snug);
+}
+
+/* ==========================================================================
+   Tooltip
+   ========================================================================== */
+
+.cx-tooltip {
+  position: fixed;
+  z-index: var(--z-tooltip);
+  padding: var(--space-2) var(--space-3);
+  max-width: 280px;
+  border-radius: var(--radius-sm);
+  background: var(--glass-1);
+  backdrop-filter: blur(var(--blur-lg)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--blur-lg)) saturate(180%);
+  border: 1px solid var(--edge-bright);
+  box-shadow: var(--shadow-lg), var(--inset-gloss);
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+  pointer-events: none;
+  animation: cx-pop var(--dur-fast) var(--ease-spring) both;
+}
+
+/* ==========================================================================
+   Empty state & skeleton
+   ========================================================================== */
+
+.cx-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-16) var(--space-6);
+  text-align: center;
+  color: var(--text-tertiary);
+}
+
+.cx-empty__glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-xl);
+  background: var(--glass-2);
+  border: 1px solid var(--edge-soft);
+  box-shadow: var(--shadow-sm), var(--inset-gloss);
+  color: var(--text-tertiary);
+  margin-bottom: var(--space-2);
+}
+
+.cx-empty__title {
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  color: var(--text-primary);
+}
+
+.cx-empty__message {
+  font-size: var(--text-sm);
+  max-width: 42ch;
+  line-height: var(--leading-normal);
+}
+
+.cx-skeleton {
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--glass-sunken) 0%,
+    rgb(255 255 255 / 0.35) 50%,
+    var(--glass-sunken) 100%
+  );
+  background-size: 200% 100%;
+  animation: cx-shimmer 1.4s linear infinite;
+}
+
+/* ==========================================================================
+   Layout helpers used by screens
+   ========================================================================== */
+
+.cx-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.cx-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 0;
+}
+
+.cx-spacer {
+  flex: 1;
+  min-width: 0;
+}
+
+.cx-grid {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.cx-divider {
+  height: 1px;
+  background: var(--edge-hairline);
+  border: none;
+  margin: var(--space-4) 0;
+}
+
+.cx-divider--vertical {
+  width: 1px;
+  height: auto;
+  align-self: stretch;
+  margin: 0 var(--space-2);
+}
+
+/* Section heading used inside panels. */
+.cx-section-label {
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+/* Big numeric readout for dashboard tiles. */
+.cx-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.cx-stat__value {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  color: var(--text-strong);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-stat__label {
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+}
+
+.cx-stat__delta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+.cx-stat__delta--up {
+  color: var(--success);
+}
+.cx-stat__delta--down {
+  color: var(--danger);
+}
+.cx-stat__delta--flat {
+  color: var(--text-tertiary);
+}

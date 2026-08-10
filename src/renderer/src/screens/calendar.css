@@ -1,0 +1,331 @@
+/* ==========================================================================
+   Calendar — a custom drag-and-drop grid.
+   FullCalendar would fight the glass language, so the grid is hand-built:
+   every tile is a small pane of glass that lifts on hover and glows when a
+   dragged assignment is over it.
+   ========================================================================== */
+
+.cal {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.cal__weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--space-2);
+  padding: 0 var(--space-1) var(--space-2);
+  flex: none;
+}
+
+.cal__weekday {
+  text-align: center;
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.cal__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  grid-auto-rows: minmax(104px, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-1);
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+}
+
+/* --- Day tile ------------------------------------------------------------ */
+
+.cal__day {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--glass-3);
+  border: 1px solid var(--edge-hairline);
+  box-shadow: var(--shadow-xs), var(--inset-gloss);
+  min-height: 0;
+  overflow: hidden;
+  transition:
+    transform var(--dur-base) var(--ease-glass),
+    box-shadow var(--dur-base) var(--ease-glass),
+    border-color var(--dur-base) var(--ease-glass),
+    background var(--dur-base) var(--ease-glass);
+}
+
+.cal__day:hover {
+  background: var(--glass-2);
+  border-color: var(--edge-soft);
+  box-shadow: var(--shadow-sm), var(--inset-gloss);
+}
+
+/* Days outside the displayed month recede but stay droppable. */
+.cal__day--outside {
+  opacity: 0.42;
+}
+
+.cal__day--today {
+  border-color: var(--accent);
+  box-shadow:
+    var(--shadow-sm),
+    var(--inset-gloss),
+    0 0 0 1px var(--accent),
+    0 0 22px -8px var(--accent-glow);
+}
+
+/* Drop target: the tile lights up and lifts toward the cursor. */
+.cal__day--over {
+  transform: scale(1.035);
+  border-color: transparent;
+  background: linear-gradient(150deg, var(--accent-soft), transparent 120%), var(--glass-1);
+  box-shadow:
+    var(--shadow-lg),
+    var(--inset-gloss-strong),
+    0 0 0 1.5px var(--accent),
+    0 0 30px -6px var(--accent-glow);
+  z-index: 2;
+}
+
+.cal__daynum {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--text-tertiary);
+  flex: none;
+}
+
+.cal__day--today .cal__daynum {
+  color: var(--accent-text);
+  font-weight: var(--weight-bold);
+}
+
+.cal__addbtn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border: none;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity var(--dur-fast) var(--ease-glass),
+    background var(--dur-fast) var(--ease-glass),
+    transform var(--dur-fast) var(--ease-spring);
+}
+
+.cal__day:hover .cal__addbtn {
+  opacity: 1;
+}
+
+.cal__addbtn:hover {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  transform: scale(1.18);
+}
+
+.cal__events {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* --- Event pill ---------------------------------------------------------- */
+
+.cal__event {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: var(--radius-xs);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  line-height: 1.3;
+  cursor: grab;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* Tinted glass in the class color; --evt is set inline per event. */
+  background: linear-gradient(140deg, rgb(var(--evt) / 0.26), rgb(var(--evt) / 0.14));
+  border: 1px solid rgb(var(--evt) / 0.4);
+  color: var(--text-strong);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4);
+  transition:
+    transform var(--dur-fast) var(--ease-spring),
+    box-shadow var(--dur-fast) var(--ease-glass),
+    background var(--dur-fast) var(--ease-glass);
+}
+
+.cal__event:hover {
+  transform: translateY(-1px) scale(1.015);
+  background: linear-gradient(140deg, rgb(var(--evt) / 0.38), rgb(var(--evt) / 0.2));
+  box-shadow:
+    var(--shadow-sm),
+    inset 0 1px 0 rgb(255 255 255 / 0.55),
+    0 0 14px -5px rgb(var(--evt) / 0.8);
+}
+
+.cal__event:active {
+  cursor: grabbing;
+}
+
+/* The element being dragged fades in place while the ghost follows the cursor. */
+.cal__event--dragging {
+  opacity: 0.35;
+  transform: scale(0.97);
+}
+
+.cal__event__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex: none;
+  background: rgb(var(--evt) / 1);
+}
+
+.cal__more {
+  font-size: var(--text-2xs);
+  color: var(--text-tertiary);
+  padding-left: 6px;
+}
+
+/* --- Grading-load heat --------------------------------------------------- */
+
+/* A bar across the bottom of the tile whose color tracks how much reading a
+   day will generate. Subtle by design — it should register peripherally. */
+.cal__heat {
+  position: absolute;
+  left: var(--space-2);
+  right: var(--space-2);
+  bottom: 4px;
+  height: 3px;
+  border-radius: var(--radius-pill);
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+/* Each bar fades into its own low-alpha tint rather than to `transparent`,
+   which would pass through grey on the way out. */
+.cal__heat--light {
+  background: linear-gradient(90deg, var(--success), var(--success-soft));
+}
+
+.cal__heat--warn {
+  background: linear-gradient(90deg, var(--warning), var(--warning-soft));
+  box-shadow: 0 0 8px -2px var(--warning-glow);
+}
+
+.cal__heat--high {
+  background: linear-gradient(90deg, var(--danger), var(--danger-soft));
+  box-shadow: 0 0 10px -2px var(--danger-glow);
+}
+
+/* --- Week strip (year view) ---------------------------------------------- */
+
+.cal__year {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--space-4);
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  padding: var(--space-1);
+}
+
+.cal__month {
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--glass-3);
+  border: 1px solid var(--edge-hairline);
+  box-shadow: var(--shadow-xs), var(--inset-gloss);
+  transition:
+    transform var(--dur-base) var(--ease-glass),
+    box-shadow var(--dur-base) var(--ease-glass);
+}
+
+.cal__month:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md), var(--inset-gloss);
+}
+
+.cal__month__title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text-strong);
+  margin-bottom: var(--space-2);
+  cursor: pointer;
+}
+
+.cal__mini {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.cal__mini__cell {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-xs);
+  font-size: 9px;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-glass),
+    transform var(--dur-fast) var(--ease-spring),
+    color var(--dur-fast) var(--ease-glass);
+}
+
+.cal__mini__cell:hover {
+  transform: scale(1.22);
+  color: var(--text-strong);
+  background: var(--glass-1);
+}
+
+.cal__mini__cell--has {
+  color: var(--text-strong);
+  font-weight: var(--weight-semibold);
+}
+
+.cal__mini__cell--today {
+  outline: 1px solid var(--accent);
+}
+
+/* --- Drag ghost ---------------------------------------------------------- */
+
+.cal__ghost {
+  position: fixed;
+  z-index: var(--z-tooltip);
+  pointer-events: none;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  background: var(--glass-1);
+  backdrop-filter: blur(var(--blur-lg)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--blur-lg)) saturate(180%);
+  border: 1px solid var(--edge-bright);
+  box-shadow: var(--shadow-xl), var(--inset-gloss-strong);
+  color: var(--text-strong);
+  transform: translate(-50%, -140%) rotate(-1.5deg);
+  white-space: nowrap;
+}

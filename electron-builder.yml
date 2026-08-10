@@ -1,0 +1,31 @@
+appId: com.koleman.charlie
+productName: Charlie
+copyright: Copyright © 2026 Koleman
+directories:
+  buildResources: build
+  output: dist
+files:
+  - out/**/*
+  - package.json
+  - '!**/.vscode/*'
+  - '!src/*'
+  - '!electron.vite.config.{js,ts,mjs,cjs}'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+asarUnpack:
+  - resources/**
+  - '**/*.node'
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: ${productName}-${version}-setup.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Charlie
+# better-sqlite3 13 ships N-API prebuilds (ABI-stable across Node and Electron),
+# so there is nothing to rebuild — and rebuilding would demand a C++ toolchain.
+npmRebuild: false
