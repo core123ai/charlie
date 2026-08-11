@@ -107,6 +107,7 @@ import { buildAnnotatedPdf } from '../services/annotate'
 import { exportCsv } from '../services/exportCsv'
 import { buildYearSummary } from '../services/summaryPdf'
 import { matchStudent } from '../services/roster'
+import { checkForUpdates, getUpdateStatus, initUpdater, installUpdate } from '../services/updater'
 import { SUPPORTED_EXTENSIONS } from '../services/extract'
 
 type Handler = (...args: never[]) => unknown
@@ -471,6 +472,14 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     return grade
   })
   handle('grading:estimate', (essayIds: number[]) => estimateBatch(essayIds))
+
+  // --- updates ------------------------------------------------------------
+
+  initUpdater(getWindow, () => emitDataChanged('update'))
+
+  handle('updates:status', () => getUpdateStatus())
+  handle('updates:check', () => checkForUpdates())
+  handle('updates:install', () => installUpdate())
 
   // --- binder & analytics -------------------------------------------------
 

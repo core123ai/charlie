@@ -306,6 +306,9 @@ export function SettingsScreen(): JSX.Element {
           onPickDefault={(csvFormatId) => void patch({ csvFormatId })}
         />
 
+        {/* --- Updates ------------------------------------------------------ */}
+        <UpdatesPanel />
+
         {/* --- Identity ---------------------------------------------------- */}
         <Panel title="Reports" subtitle="Printed on end-of-year summaries" icon="printer">
           <div className="cx-row" style={{ alignItems: 'flex-start', gap: 'var(--space-4)' }}>
@@ -357,5 +360,70 @@ export function SettingsScreen(): JSX.Element {
         </Panel>
       </div>
     </div>
+  )
+}
+
+/**
+ * The manual half of updating. The topbar handles the moment an update is
+ * ready; this is for "am I on the latest?", which is the question someone asks
+ * when something looks wrong.
+ */
+function UpdatesPanel(): JSX.Element {
+  const toast = useToast()
+  const { data: update, refresh } = useQuery(() => api.updates.status(), [], ['update'])
+  const [checking, setChecking] = useState(false)
+
+  const check = async (): Promise<void> => {
+    setChecking(true)
+    const result = await api.updates.check()
+    setChecking(false)
+    refresh()
+    if (result.state === 'ready' || result.state === 'downloading') {
+      toast.success(`Charlie ${result.availableVersion} found`, 'It will download in the background.')
+    } else if (result.state === 'unsupported') {
+      toast.info('Updates are off in development', 'Installed copies check automatically.')
+    } else {
+      toast.info('Charlie is up to date', `You are on ${result.currentVersion}.`)
+    }
+  }
+
+  const summary = (): string => {
+    if (!update) return ''
+    switch (update.state) {
+      case 'checking':
+        return 'Checking…'
+      case 'downloading':
+        return `Downloading ${update.availableVersion}… ${update.downloadPercent ?? 0}%`
+      case 'ready':
+        return `${update.availableVersion} is ready — use the button in the top bar to restart and apply it.`
+      case 'unsupported':
+        return 'Updates run only in an installed copy.'
+      default:
+        return 'Charlie checks for updates on its own and will tell you when one is ready.'
+    }
+  }
+
+  return (
+    <Panel
+      title="Updates"
+      subtitle={update ? `You are running Charlie ${update.currentVersion}` : undefined}
+      icon="refresh"
+      actions={
+        update?.state === 'ready' ? (
+          <Badge tone="success" dot>
+            Ready
+          </Badge>
+        ) : undefined
+      }
+    >
+      <div className="cx-col" style={{ gap: 'var(--space-3)' }}>
+        <div className="small faint">{summary()}</div>
+        <div className="cx-row">
+          <Button icon="refresh" busy={checking} onClick={() => void check()}>
+            Check for updates
+          </Button>
+        </div>
+      </div>
+    </Panel>
   )
 }

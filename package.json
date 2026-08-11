@@ -1,6 +1,6 @@
 {
   "name": "charlie",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Charlie \u2014 AI-powered essay grading desktop app for teachers",
   "main": "./out/main/index.js",
   "author": "Koleman",
@@ -13,12 +13,14 @@
     "build": "npm run typecheck && electron-vite build",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "smoke": "node _verify/run.mjs",
-    "dist": "npm run build && electron-builder --win --config electron-builder.yml"
+    "dist": "npm run build && electron-builder --win --config electron-builder.yml --publish never",
+    "release": "npm run build && electron-builder --win --config electron-builder.yml --publish always"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.116.0",
     "@google/genai": "^2.16.0",
     "better-sqlite3": "^13.0.3",
+    "electron-updater": "^6.8.9",
     "mammoth": "^1.9.0",
     "openai": "^4.77.0",
     "pdf-lib": "^1.17.1",

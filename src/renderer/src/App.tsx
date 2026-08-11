@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Icon, IconButton, Tooltip, type IconName } from './design-system'
+import { Button, Icon, IconButton, Tooltip, useToast, type IconName } from './design-system'
 import { api, formatUsd, useQuery } from './lib/api'
 import { DashboardScreen } from './screens/Dashboard'
 import { RubricsScreen } from './screens/Rubrics'
@@ -183,6 +183,7 @@ export function App(): JSX.Element {
             <div className="topbar__sub">{title.sub}</div>
           </div>
           <div className="topbar__actions">
+            <UpdatePill />
             <IconButton
               icon={theme === 'marble' ? 'moon' : 'sun'}
               label={theme === 'marble' ? 'Switch to dark' : 'Switch to light'}
@@ -194,6 +195,43 @@ export function App(): JSX.Element {
         <Screen target={target} navigate={navigate} />
       </main>
     </div>
+  )
+}
+
+/**
+ * The only place an update ever interrupts anything: a quiet pill that appears
+ * once a new version has finished downloading. Nothing is installed until it
+ * is clicked. While a download is in progress it stays hidden — a teacher does
+ * not need a progress bar for something she did not ask for.
+ */
+function UpdatePill(): JSX.Element | null {
+  const toast = useToast()
+  const { data: update } = useQuery(() => api.updates.status(), [], ['update'])
+  const [installing, setInstalling] = useState(false)
+
+  if (!update || update.state !== 'ready') return null
+
+  const install = async (): Promise<void> => {
+    setInstalling(true)
+    const ok = await api.updates.install()
+    if (!ok) {
+      setInstalling(false)
+      toast.error('Could not restart', 'Close and reopen Charlie to finish updating.')
+    }
+  }
+
+  return (
+    <Tooltip content={`Charlie ${update.availableVersion} has been downloaded and is ready to install`}>
+      <Button
+        variant="primary"
+        size="sm"
+        icon="refresh"
+        busy={installing}
+        onClick={() => void install()}
+      >
+        Update to {update.availableVersion}
+      </Button>
+    </Tooltip>
   )
 }
 

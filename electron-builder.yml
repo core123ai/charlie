@@ -22,6 +22,14 @@ win:
     - target: nsis
       arch: [x64]
   artifactName: ${productName}-${version}-setup.${ext}
+  # Charlie is not code-signed. electron-updater verifies the Authenticode
+  # signature of a downloaded update against the publisher recorded at build
+  # time and refuses to install on a mismatch — for an unsigned app that means
+  # every update fails with "not signed by the application owner". Turning the
+  # check off is what makes updates work at all here; the trade is that the
+  # update's integrity rests entirely on HTTPS to GitHub. Sign the app and
+  # delete this line if that ever stops being good enough.
+  verifyUpdateCodeSignature: false
 nsis:
   oneClick: false
   perMachine: false
@@ -32,3 +40,11 @@ nsis:
 # better-sqlite3 13 ships N-API prebuilds (ABI-stable across Node and Electron),
 # so there is nothing to rebuild — and rebuilding would demand a C++ toolchain.
 npmRebuild: false
+
+# Where the installed app looks for updates. This block is also what makes
+# `npm run dist` emit latest.yml — the manifest an installed Charlie reads to
+# learn a newer version exists.
+publish:
+  provider: github
+  owner: core123ai
+  repo: charlie

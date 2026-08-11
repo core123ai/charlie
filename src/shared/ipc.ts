@@ -166,6 +166,17 @@ export interface ProgressEvent {
   error?: string
 }
 
+/** What the UI knows about updates. Every failure lands here, not in a dialog. */
+export interface UpdateStatus {
+  state: 'idle' | 'checking' | 'downloading' | 'ready' | 'unsupported'
+  currentVersion: string
+  /** Set once a newer version has been seen. */
+  availableVersion: string | null
+  downloadPercent: number | null
+  /** Last failure, for the Settings screen only — never surfaced unprompted. */
+  message: string | null
+}
+
 export interface DialogFileFilter {
   name: string
   extensions: string[]
@@ -296,6 +307,14 @@ export interface CharlieApi {
     estimate(essayIds: number[]): Promise<{ essays: number; estimatedTokens: number; estimatedUsd: number }>
   }
 
+  updates: {
+    status(): Promise<UpdateStatus>
+    /** Manual check. Resolves to the status afterwards; never rejects. */
+    check(): Promise<UpdateStatus>
+    /** Quits and installs a downloaded update. False when nothing is ready. */
+    install(): Promise<boolean>
+  }
+
   binder: {
     search(query: BinderQuery): Promise<BinderResult>
     /** Distinct criterion names across all rubric versions, for filter dropdowns. */
@@ -330,6 +349,7 @@ export type DataTopic =
   | 'grades'
   | 'settings'
   | 'costs'
+  | 'update'
 
 /**
  * Channel names. Handlers are registered from a flat map so main and preload
@@ -419,6 +439,10 @@ export const IPC_CHANNELS = [
   'grading:finalize',
   'grading:unfinalize',
   'grading:estimate',
+
+  'updates:status',
+  'updates:check',
+  'updates:install',
 
   'binder:search',
   'binder:criterionNames',
