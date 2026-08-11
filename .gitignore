@@ -6,3 +6,6 @@ dist/
 *.log
 .env
 .env.local
+
+# Test-harness bundles
+_verify/.build/

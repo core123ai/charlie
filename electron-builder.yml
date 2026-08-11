@@ -5,8 +5,11 @@ directories:
   buildResources: build
   output: dist
 files:
+  # package.json is always included automatically. Listing it explicitly makes
+  # electron-builder prune it *in place* — it strips `scripts` and
+  # `devDependencies` from the source file, which silently breaks every npm
+  # script in the repo after a `npm run dist`.
   - out/**/*
-  - package.json
   - '!**/.vscode/*'
   - '!src/*'
   - '!electron.vite.config.{js,ts,mjs,cjs}'

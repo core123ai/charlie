@@ -2,7 +2,8 @@
 
 AI-assisted essay grading for a high school teacher (Economics, Personal Finance,
 Government). Electron + React + TypeScript, everything stored locally, grading
-runs on the teacher's own OpenAI key.
+runs on the teacher's own API key, with OpenAI, Anthropic or Google as the
+provider.
 
 ## Running it
 
@@ -11,11 +12,15 @@ npm install
 npm run dev          # hot-reloading dev build
 npm run build        # typecheck + production bundles into out/
 npm run dist         # Windows NSIS installer into dist/
+npm run smoke        # migrations + provider conformance + full pipeline, no keys needed
 ```
 
-First run: open **Settings**, paste an OpenAI API key. It is encrypted with the
-OS credential store (DPAPI on Windows) and written to `openai.key` in the app's
-userData folder — never to the database, and never back across IPC.
+First run: open **Settings**, pick a provider, and paste that provider's API
+key. Keys are encrypted with the OS credential store (DPAPI on Windows) and
+written one file per provider (`openai.key`, `anthropic.key`, `google.key`) in
+the app's userData folder — never to the database, and never back across IPC.
+Saving keys for several providers lets the teacher switch between them without
+re-entering anything.
 
 ## Layout
 
@@ -24,7 +29,8 @@ src/
   shared/          types + the IPC contract both sides compile against
   main/
     db/            better-sqlite3 connection, migrations, repositories
-    services/      OpenAI grading, PDF/OCR extraction, exports, job runner
+    services/      grading, PDF/OCR extraction, exports, job runner
+      llm/         one file per provider behind a shared interface
     ipc/           one handler per channel in shared/ipc.ts
   preload/         builds window.charlie by walking IPC_CHANNELS
   renderer/
@@ -67,9 +73,9 @@ points at). Verified across a real process restart: settings, the encrypted API
 key, custom export formats, rosters, rubrics, assignments, essays, grades, and
 the archived upload files all survive.
 
-- **API key** — `openai.key`, encrypted with the OS credential store. Never in
-  the database, never sent back over IPC. `hasApiKey` is the only thing the
-  renderer sees.
+- **API keys** — one encrypted file per provider, via the OS credential store.
+  Never in the database, never sent back over IPC. Which providers *have* a key
+  is the only thing the renderer sees.
 - **Settings** — `settings` table, one JSON-encoded row per key. Every field in
   the Settings screen writes through on change or blur; there is no Save button.
 - **Uploads** — the original file is *copied* into `essays/` under a UUID name at
