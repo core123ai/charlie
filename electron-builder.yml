@@ -48,3 +48,7 @@ publish:
   provider: github
   owner: core123ai
   repo: charlie
+  # electron-builder creates draft releases by default, and electron-updater
+  # cannot see drafts — an installed Charlie would poll forever and never find
+  # the update sitting right there. Publish immediately instead.
+  releaseType: release

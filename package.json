@@ -1,6 +1,6 @@
 {
   "name": "charlie",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Charlie \u2014 AI-powered essay grading desktop app for teachers",
   "main": "./out/main/index.js",
   "author": "Koleman",
