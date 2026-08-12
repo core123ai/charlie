@@ -13,6 +13,10 @@ npm run dev          # hot-reloading dev build
 npm run build        # typecheck + production bundles into out/
 npm run dist         # Windows NSIS installer into dist/
 npm run smoke        # migrations + provider conformance + full pipeline, no keys needed
+npm run release      # build and publish a new version to GitHub Releases
+
+# Regenerate the app icon after changing build/icon-source.png:
+node tools/make-icon.mjs build/icon-source.png build/icon.ico
 ```
 
 First run: open **Settings**, pick a provider, and paste that provider's API

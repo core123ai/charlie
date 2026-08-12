@@ -22,6 +22,10 @@ win:
     - target: nsis
       arch: [x64]
   artifactName: ${productName}-${version}-setup.${ext}
+  # build/icon-source.png is the master artwork; build/icon.ico is generated
+  # from it (7 sizes, 16-256px) by tools/make-icon.mjs. Regenerate rather
+  # than hand-editing the .ico.
+  icon: build/icon.ico
   # Charlie is not code-signed. electron-updater verifies the Authenticode
   # signature of a downloaded update against the publisher recorded at build
   # time and refuses to install on a mismatch — for an unsigned app that means
